@@ -1,0 +1,899 @@
+---
+title: "Nghiên cứu về ngược đãi và trầm cảm ở học sinh"
+author: "[Tên tác giả]"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    toc_depth: 3
+    number_sections: true
+    theme: flatly
+    highlight: tango
+    df_print: kable
+  word_document:
+    toc: true
+    toc_depth: 3
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo    = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  comment = ""
+)
+```
+
+---
+
+# Cài đặt thư viện và tải dữ liệu
+
+## Thư viện
+
+```{r libraries}
+library(tibble)
+library(dplyr)
+library(rlang)
+library(data.table)
+library(tidyverse)
+library(readxl)
+library(ggplot2)
+library(crosstable)
+library(epitools)
+library(flextable)
+library(corrplot)
+library(Hmisc)
+library(ggcorrplot)
+library(lavaan)
+library(mirt)
+library(ltm)
+library(naniar)
+library(psych)
+library(gtsummary)
+library(sjPlot)
+```
+
+## Tải dữ liệu
+
+```{r load-data}
+df_lv <- read_excel("LV_NA_clean_18.8.xlsx")
+attach(df_lv)
+head(df_lv)
+```
+
+---
+
+# Thống kê mô tả mẫu nghiên cứu (Bảng 3.1)
+
+*[Thêm mô tả về đặc điểm nhân khẩu học của mẫu nghiên cứu tại đây]*
+
+## Lớp học (sd1)
+
+*Mã hóa: Lớp 7 = 1, Lớp 9 = 2*
+
+```{r table-sd1}
+table(df_lv$sd1)
+round(table(df_lv$sd1) / sum(table(df_lv$sd1)) * 100, digits = 2)
+```
+
+## Giới tính (sd3)
+
+*Mã hóa: Nam = 1, Nữ = 2; giá trị 3 (khác) được chuyển thành NA*
+
+```{r table-sd3}
+table(df_lv$sd3)
+round(table(df_lv$sd3) / sum(table(df_lv$sd3)) * 100, digits = 2)
+
+# Chuyển giá trị "khác" (3) thành NA
+df_lv <- df_lv %>% replace_with_na(replace = list(sd3 = 3))
+```
+
+## Khu vực sinh sống (sd10)
+
+*Mã hóa gốc: Nông thôn = 1, Thị trấn = 2, Thành thị = 3*
+
+```{r table-sd10}
+table(df_lv$sd10)
+round(table(df_lv$sd10) / sum(table(df_lv$sd10)) * 100, digits = 2)
+```
+
+### Recode sd10: biến phân loại → biến nhị phân
+
+*Nông thôn = 1; Thị trấn & Thành thị = 2*
+
+```{r recode-sd10}
+df_lv <- df_lv %>%
+  mutate(sd10_bi = case_when(
+    sd10 == 1 ~ 1,
+    sd10 == 2 ~ 2,
+    sd10 == 3 ~ 2
+  ))
+
+table(df_lv$sd10_bi)
+round(table(df_lv$sd10_bi) / sum(table(df_lv$sd10_bi)) * 100, digits = 2)
+```
+
+## Hoàn cảnh sống (sd12)
+
+```{r table-sd12}
+table(df_lv$sd12)
+round(table(df_lv$sd12) / sum(table(df_lv$sd12)) * 100, digits = 2)
+```
+
+---
+
+# Đặc điểm hôn nhân và giao tiếp trong gia đình (Bảng 3.2)
+
+*[Thêm mô tả về đặc điểm gia đình tại đây]*
+
+## Giao tiếp với mẹ (sd16)
+
+```{r table-sd16}
+table(df_lv$sd16)
+round(table(df_lv$sd16) / sum(table(df_lv$sd16)) * 100, digits = 2)
+```
+
+## Giao tiếp với bố (sd20)
+
+```{r table-sd20}
+table(df_lv$sd20)
+round(table(df_lv$sd20) / sum(table(df_lv$sd20)) * 100, digits = 2)
+```
+
+## Hôn nhân gia đình (sd38)
+
+```{r table-sd38}
+table(df_lv$sd38)
+round(table(df_lv$sd38) / sum(table(df_lv$sd38)) * 100, digits = 2)
+```
+
+---
+
+# Đặc điểm học tập (Bảng 3.3)
+
+*[Thêm mô tả về đặc điểm học tập tại đây]*
+
+## Kỳ vọng học tập (ap1)
+
+```{r table-ap1}
+table(df_lv$ap1)
+round(table(df_lv$ap1) / sum(table(df_lv$ap1)) * 100, digits = 2)
+```
+
+## Áp lực học tập (ap2)
+
+```{r table-ap2}
+table(df_lv$ap2)
+round(table(df_lv$ap2) / sum(table(df_lv$ap2)) * 100, digits = 2)
+```
+
+## Căng thẳng khi nghĩ đến bài kiểm tra (ap3)
+
+```{r table-ap3}
+table(df_lv$ap3)
+round(table(df_lv$ap3) / sum(table(df_lv$ap3)) * 100, digits = 2)
+```
+
+---
+
+# Trải nghiệm tiêu cực với người sống cùng (Bảng 3.4)
+
+*[Thêm mô tả về các trải nghiệm tiêu cực tại đây] (sd34, sd35, sd36, sd37)*
+
+```{r table-negative-exp}
+# sd34
+table(df_lv$sd34)
+round(table(df_lv$sd34) / sum(table(df_lv$sd34)) * 100, digits = 2)
+
+# sd35
+table(df_lv$sd35)
+round(table(df_lv$sd35) / sum(table(df_lv$sd35)) * 100, digits = 2)
+
+# sd36
+table(df_lv$sd36)
+round(table(df_lv$sd36) / sum(table(df_lv$sd36)) * 100, digits = 2)
+
+# sd37
+table(df_lv$sd37)
+round(table(df_lv$sd37) / sum(table(df_lv$sd37)) * 100, digits = 2)
+```
+
+---
+
+# Kiểm tra độ tin cậy và phân tích nhân tố (EFA/CFA)
+
+*[Thêm mô tả về quy trình kiểm tra độ tin cậy tại đây]*
+
+## Thang đo CES-D (trầm cảm)
+
+### Recode thang CES-D (1–5 → 0–3)
+
+*Lưu ý: Có 4 câu hỏi đảo chiều (ces4, ces8, ces12, ces16)*
+
+```{r recode-cesd}
+# Các câu thuận chiều (1→0, 2→1, 3→2, 4→3, 5→3)
+df_lv <- df_lv %>%
+  mutate_at(
+    c("ces1","ces2","ces3","ces5","ces6","ces7","ces9","ces10",
+      "ces11","ces13","ces14","ces15","ces17","ces18","ces19","ces20"),
+    list(~ recode(., `1` = 0, `2` = 1, `3` = 2, `4` = 3, `5` = 3))
+  )
+
+# Các câu đảo chiều (1→3, 2→3, 3→2, 4→1, 5→0)
+df_lv <- df_lv %>%
+  mutate_at(
+    c("ces4","ces8","ces12","ces16"),
+    list(~ recode(., `1` = 3, `2` = 3, `3` = 2, `4` = 1, `5` = 0))
+  )
+```
+
+### Kiểm tra độ tin cậy Cronbach's Alpha — CES-D
+
+```{r alpha-cesd}
+keep_ces <- c("ces1","ces2","ces3","ces4","ces5",
+              "ces6","ces7","ces8","ces9","ces10",
+              "ces11","ces12","ces13","ces14","ces15",
+              "ces16","ces17","ces18","ces19","ces20")
+
+df_lv_ces <- df_lv[, keep_ces, drop = FALSE]
+
+alpha(df_lv_ces, check.keys = TRUE)
+# Kết quả: Alpha của thang CES-D = 0.91
+```
+
+## Thang đo bỏ bê (Neglect — N)
+
+```{r alpha-neglect}
+df_lv_n <- df_lv[, keep_n, drop = FALSE]
+alpha(df_lv_n, check.keys = TRUE)
+```
+
+## Thang đo ngược đãi cảm xúc (Emotional Abuse — EA)
+
+```{r alpha-ea}
+keep_ea <- c("ea1","ea2","ea3","ea4","ea5","ea6","ea7","ea8","ea9","ea10",
+             "ea11","ea12","ea13","ea14","ea15","ea16","ea17","ea18","ea19",
+             "ea20","ea21","ea22","ea23","ea24","ea26")
+
+df_lv_ea <- df_lv[, keep_ea, drop = FALSE]
+
+# Loại bỏ các mục không phù hợp
+drop_ea <- c("ea3","ea11","ea26")
+df_lv_ea <- df_lv_ea[, !(names(df_lv_ea) %in% drop_ea)]
+
+alpha(df_lv_ea, check.keys = TRUE)
+```
+
+---
+
+# Tần suất và tỷ lệ phần trăm các thang đo
+
+*[Thêm mô tả về phân phối điểm các thang đo tại đây]*
+
+## Ngược đãi cảm xúc (EA)
+
+```{r freq-ea}
+ea <- c("ea1","ea2","ea4","ea5","ea6","ea7","ea8","ea9","ea10",
+        "ea12","ea13","ea14","ea15","ea16","ea17","ea18","ea19",
+        "ea20","ea21","ea22","ea23","ea24")
+
+results_list_ea <- list()
+
+for (i in seq_along(ea)) {
+  col <- ea[i]
+  freq_table <- table(df_lv_ea[[col]])
+  prop_table <- round(freq_table / sum(freq_table) * 100, digits = 2)
+  results_list_ea[[col]] <- list(Frequency = freq_table, Proportion = prop_table)
+}
+
+for (col in names(results_list_ea)) {
+  cat("Variable:", col, "\n")
+  cat("Frequency Table:\n")
+  print(results_list_ea[[col]]$Frequency)
+  cat("Proportion Table:\n")
+  print(results_list_ea[[col]]$Proportion)
+  cat("\n")
+}
+```
+
+## Bỏ bê (Neglect — N)
+
+```{r freq-neglect}
+n_vars <- c("n2","n3","n4","n5","n6","n7",
+            "n9","n10","n11","n12","n13","n14",
+            "n15","n38","n20","n21","n22","n23","n24","n25","n26","n27",
+            "n28","n29","n30",
+            "n34","n35","n36","n37")
+
+results_list_n <- list()
+
+for (i in seq_along(n_vars)) {
+  col <- n_vars[i]
+  freq_table <- table(df_lv_n[[col]])
+  prop_table <- round(freq_table / sum(freq_table) * 100, digits = 2)
+  results_list_n[[col]] <- list(Frequency = freq_table, Proportion = prop_table)
+}
+
+results_list_n
+```
+
+## Thang đo CES-D theo nhóm triệu chứng
+
+```{r freq-cesd-grouped}
+ces <- c(
+  "ces2","ces4","ces6",           # Phiền muộn
+  "ces8","ces10",                 # Mất hứng thú
+  "ces1","ces18",                 # Sự ngon miệng
+  "ces5","ces11","ces19",         # Giấc ngủ
+  "ces3","ces20",                 # Suy nghĩ
+  "ces9","ces17",                 # Vô giá trị
+  "ces7","ces16",                 # Mệt mỏi
+  "ces12","ces13",                # Sự vận động
+  "ces14","ces15"                 # Ý định tự tử
+)
+
+df_lv_ces2 <- df_lv[, ces, drop = FALSE]
+
+results_list_ces <- list()
+
+for (i in seq_along(ces)) {
+  col <- ces[i]
+  freq_table <- table(df_lv_ces2[[col]])
+  prop_table <- round(freq_table / sum(freq_table) * 100, digits = 2)
+  results_list_ces[[col]] <- list(Frequency = freq_table, Proportion = prop_table)
+}
+
+results_list_ces
+```
+
+## Tổng điểm CES-D và phân loại trầm cảm
+
+```{r cesd-total}
+total_ces <- rowSums(df_lv[, ces])
+
+describe(total_ces)
+hist(total_ces,
+     main = "Phân phối tổng điểm CES-D",
+     xlab = "Tổng điểm", ylab = "Tần suất",
+     col  = "steelblue")
+boxplot(total_ces,
+        main = "Boxplot tổng điểm CES-D",
+        ylab = "Tổng điểm",
+        col  = "steelblue")
+```
+
+---
+
+# Thống kê mô tả các hình thức ngược đãi (Bảng 3.5)
+
+*[Thêm mô tả về các hình thức ngược đãi tại đây]*
+
+## Ngược đãi thể chất (IPV)
+
+```{r table-ipv}
+tabulate(df_lv$ipv1)
+round(table(df_lv$ipv1) / sum(table(df_lv$ipv1)) * 100, digits = 2)
+
+tabulate(df_lv$ipv2)
+round(table(df_lv$ipv2) / sum(table(df_lv$ipv2)) * 100, digits = 2)
+
+tabulate(df_lv$ipv3)
+round(table(df_lv$ipv3) / sum(table(df_lv$ipv3)) * 100, digits = 2)
+
+tabulate(df_lv$ipv4)
+round(table(df_lv$ipv4) / sum(table(df_lv$ipv4)) * 100, digits = 2)
+```
+
+## Xâm hại tình dục (SA)
+
+```{r table-sa}
+tabulate(df_lv$sa1)
+round(table(df_lv$sa1) / sum(table(df_lv$sa1)) * 100, digits = 2)
+
+tabulate(df_lv$sa2)
+round(table(df_lv$sa2) / sum(table(df_lv$sa2)) * 100, digits = 2)
+
+tabulate(df_lv$sa3)
+round(table(df_lv$sa3) / sum(table(df_lv$sa3)) * 100, digits = 2)
+
+tabulate(df_lv$sa4)
+round(table(df_lv$sa4) / sum(table(df_lv$sa4)) * 100, digits = 2)
+```
+
+---
+
+# Recode biến và xử lý giá trị NA
+
+*[Thêm giải thích về việc recode các biến tại đây]*
+
+## Xử lý giá trị NA cho các biến gia đình
+
+```{r recode-na}
+# sd33a, sd33b: Giá trị 9 = "Không biết" → chuyển thành NA
+df_lv <- df_lv %>% replace_with_na(replace = list(sd33a = 9))
+df_lv <- df_lv %>% replace_with_na(replace = list(sd33b = 9))
+
+# sd34–sd38: Giá trị 3 = "Không biết" → chuyển thành NA
+df_lv <- df_lv %>% replace_with_na(replace = list(sd34 = 3))
+df_lv <- df_lv %>% replace_with_na(replace = list(sd35 = 3))
+df_lv <- df_lv %>% replace_with_na(replace = list(sd36 = 3))
+df_lv <- df_lv %>% replace_with_na(replace = list(sd37 = 3))
+df_lv <- df_lv %>% replace_with_na(replace = list(sd38 = 3))
+```
+
+## Recode biến giao tiếp và học tập
+
+```{r recode-communication}
+# Giao tiếp với mẹ: gộp nhóm (1,2 → 3; 3,4 → 2; 5,6,7 → 1)
+df_lv <- df_lv %>%
+  mutate(sd16_cate1 = case_when(
+    sd16 %in% c(1, 2) ~ 3,
+    sd16 %in% c(3, 4) ~ 2,
+    sd16 %in% c(5, 6, 7) ~ 1
+  ))
+
+table(df_lv$sd16_cate1)
+round(table(df_lv$sd16_cate1) / sum(table(df_lv$sd16_cate1)) * 100, digits = 1)
+
+# Giao tiếp với bố: gộp nhóm tương tự
+df_lv <- df_lv %>%
+  mutate(sd20_cate1 = case_when(
+    sd20 %in% c(1, 2) ~ 3,
+    sd20 %in% c(3, 4) ~ 2,
+    sd20 %in% c(5, 6, 7) ~ 1
+  ))
+
+table(df_lv$sd20_cate1)
+round(table(df_lv$sd20_cate1) / sum(table(df_lv$sd20_cate1)) * 100, digits = 1)
+
+# Học tập (sd25): gộp nhóm
+df_lv <- df_lv %>%
+  mutate(sd25_cate = case_when(
+    sd25 == 1 ~ 3,
+    sd25 == 2 ~ 2,
+    sd25 %in% c(3, 4, 5) ~ 1
+  ))
+
+# Áp lực học tập (ap1, ap2, ap3): gộp nhóm (1,2 → 2; 3 → 1; 4,5 → 3)
+df_lv <- df_lv %>%
+  mutate_at(
+    c("ap1","ap2","ap3"),
+    list(~ recode(., `1` = 2, `2` = 2, `3` = 1, `4` = 3, `5` = 3))
+  )
+```
+
+---
+
+# Phân tích mối liên quan giữa ngược đãi và trầm cảm (Bảng 3.6 – 3.8)
+
+*[Thêm mô tả về thiết kế phân tích tại đây]*
+
+## Crosstable: Tỷ lệ ngược đãi và trầm cảm theo lớp học
+
+```{r cross-sd1}
+# Phân loại CES-D ngưỡng 16
+pa_sd1 <- crosstable(df_lv,
+  c(pa_bi1, sa_bi1, ipv_bi1, EA_binary, N_binary, ces_binary_16),
+  by = sd1, total = "both",
+  cor_method = "pearson", effect = TRUE,
+  percent_pattern = "{n} ({p_row}/{p_col})", percent_digits = 2
+) %>% as_flextable()
+pa_sd1
+
+# Phân loại CES-D ngưỡng 20
+pa_sd1_v2 <- crosstable(df_lv,
+  c(pa_bi1, sa_bi1, ipv_bi1, EA_binary, N_binary, ces_binary_20),
+  by = sd1, total = "both",
+  cor_method = "pearson", effect = TRUE,
+  percent_pattern = "{n} ({p_row}/{p_col})", percent_digits = 2
+) %>% as_flextable()
+pa_sd1_v2
+```
+
+## Crosstable: Theo khu vực (sd10_bi)
+
+```{r cross-sd10}
+pa_sd10_bi <- crosstable(df_lv,
+  c(pa_bi1, sa_bi1, ipv_bi1, EA_binary, N_binary, ces_binary_16),
+  by = sd10_bi, total = "both",
+  cor_method = "pearson", effect = TRUE,
+  percent_pattern = "{n} ({p_row}/{p_col})", percent_digits = 2
+) %>% as_flextable()
+pa_sd10_bi
+
+pa_sd10_bi_v2 <- crosstable(df_lv,
+  c(pa_bi1, sa_bi1, ipv_bi1, EA_binary, N_binary, ces_binary_20),
+  by = sd10_bi, total = "both",
+  cor_method = "pearson", effect = TRUE,
+  percent_pattern = "{n} ({p_row}/{p_col})", percent_digits = 2
+) %>% as_flextable()
+pa_sd10_bi_v2
+```
+
+## Crosstable: Theo giới tính (sd3)
+
+```{r cross-sd3}
+pa_sd3 <- crosstable(df_lv,
+  c(pa_bi1, sa_bi1, ipv_bi1, EA_binary, N_binary, ces_binary_16),
+  by = sd3, total = "both", showNA = "no",
+  cor_method = "pearson", effect = TRUE,
+  percent_pattern = "{n} ({p_row}/{p_col})", percent_digits = 2
+) %>% as_flextable()
+pa_sd3
+
+pa_sd3_v2 <- crosstable(df_lv,
+  c(pa_bi1, sa_bi1, ipv_bi1, EA_binary, N_binary, ces_binary_20),
+  by = sd3, total = "both", showNA = "no",
+  cor_method = "pearson", effect = TRUE,
+  percent_pattern = "{n} ({p_row}/{p_col})", percent_digits = 2
+) %>% as_flextable()
+pa_sd3_v2
+```
+
+## Crosstable tổng hợp — Các yếu tố liên quan đến trầm cảm (CES-D ngưỡng 20)
+
+```{r cross-full}
+ces_mlq_v2 <- crosstable(df_lv,
+  c(pa_bi1, sa_bi1, ipv_bi1, EA_binary, N_binary,
+    sd1, sd3, sd10_bi, sd12, sd33a, sd33b,
+    sd20_cate1, sd16_cate1, sd25_cate,
+    ap1, ap2, ap3,
+    sd34, sd35, sd36, sd37, sd38),
+  by = ces_binary_20, total = "both", showNA = "no",
+  test = TRUE, effect = TRUE,
+  percent_pattern = "{n} ({p_row}/{p_col})", percent_digits = 2
+) %>% as_flextable()
+ces_mlq_v2
+```
+
+---
+
+# Kiểm định Chi-square — Từng yếu tố với trầm cảm
+
+*[Thêm diễn giải kết quả kiểm định tại đây]*
+
+## Theo CES-D ngưỡng 16
+
+```{r chi-square-v16}
+tbl_cross(df_lv, row = sd1,       col = ces_binary_16, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd3,       col = ces_binary_16, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd10_bi,   col = ces_binary_16, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd12,      col = ces_binary_16, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd33a,     col = ces_binary_16, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd33b,     col = ces_binary_16, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd16,      col = ces_binary_16, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd20,      col = ces_binary_16, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd38,      col = ces_binary_16, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd25,      col = ces_binary_16, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = ap1,       col = ces_binary_16, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = ap2,       col = ces_binary_16, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = ap3,       col = ces_binary_16, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd34,      col = ces_binary_16, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd35,      col = ces_binary_16, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd36,      col = ces_binary_16, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd37,      col = ces_binary_16, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sa_bi1,    col = ces_binary_16, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = pa_bi1,    col = ces_binary_16, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = ipv_bi1,   col = ces_binary_16, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = EA_binary, col = ces_binary_16, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = N_binary,  col = ces_binary_16, percent = "cell", missing = "no") |> add_p()
+```
+
+## Theo CES-D ngưỡng 20
+
+```{r chi-square-v20}
+tbl_cross(df_lv, row = sd1,       col = ces_binary_20, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd3,       col = ces_binary_20, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd10_bi,   col = ces_binary_20, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd12,      col = ces_binary_20, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd33a,     col = ces_binary_20, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd33b,     col = ces_binary_20, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd16,      col = ces_binary_20, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd20,      col = ces_binary_20, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd38,      col = ces_binary_20, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd25,      col = ces_binary_20, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = ap1,       col = ces_binary_20, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = ap2,       col = ces_binary_20, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = ap3,       col = ces_binary_20, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd34,      col = ces_binary_20, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd35,      col = ces_binary_20, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd36,      col = ces_binary_20, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sd37,      col = ces_binary_20, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = sa_bi1,    col = ces_binary_20, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = pa_bi1,    col = ces_binary_20, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = ipv_bi1,   col = ces_binary_20, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = EA_binary, col = ces_binary_20, percent = "cell", missing = "no") |> add_p()
+tbl_cross(df_lv, row = N_binary,  col = ces_binary_20, percent = "cell", missing = "no") |> add_p()
+```
+
+---
+
+# Hồi quy logistic đơn biến
+
+*[Thêm diễn giải về phân tích hồi quy đơn biến tại đây]*
+
+## Chuẩn bị tập con dữ liệu
+
+```{r subset-mlq}
+subset_mlq <- c("pa_bi1","EA_binary","N_binary","sa_bi1","ipv_bi1",
+                "sd3","sd10_bi","sd33b","sd20_cate1","sd16_cate1",
+                "ap1","ap2","ap3",
+                "type_maltreatment",
+                "sd34","sd35","sd36","ces_binary_20")
+
+df_subset_mlq <- df_lv[, subset_mlq, drop = FALSE]
+
+# Chuyển tất cả biến số sang kiểu factor
+df_subset_mlq <- df_subset_mlq %>%
+  mutate(across(where(is.numeric), as.factor))
+
+str(df_subset_mlq)
+```
+
+## Hồi quy đơn biến — Từng yếu tố nguy cơ
+
+*Kết quả báo cáo: OR (Odds Ratio) và khoảng tin cậy 95%*
+
+```{r univariate-logistic}
+# Hàm trợ giúp: hiển thị OR và CI
+show_or <- function(model, parm) {
+  cat("OR:", round(exp(coef(model)[parm]), 3), "\n")
+  cat("95% CI:\n")
+  print(round(exp(confint(model, parm = parm)), 3))
+}
+
+# 1. Ngược đãi thể chất (pa)
+md_pa <- glm(ces_binary_v1 ~ pa_binary_v1, data = df_lv, family = "binomial")
+summary(md_pa); show_or(md_pa, "pa_binary_v1")
+
+# 2. Xâm hại tình dục (sa)
+md_sa <- glm(ces_binary_v1 ~ sa_binary, data = df_lv, family = "binomial")
+summary(md_sa); show_or(md_sa, "sa_binary")
+
+# 3. Bạo lực gia đình (ipv)
+md_ipv <- glm(ces_binary_v1 ~ ipv_binary, data = df_lv, family = "binomial")
+summary(md_ipv); show_or(md_ipv, "ipv_binary")
+
+# 4. Ngược đãi cảm xúc (ea)
+md_ea <- glm(ces_binary_v1 ~ EA_binary_v1, data = df_lv, family = "binomial")
+summary(md_ea); show_or(md_ea, "EA_binary_v1")
+
+# 5. Bỏ bê (n)
+md_N <- glm(ces_binary_v1 ~ N_binary_v1, data = df_lv, family = "binomial")
+summary(md_N); show_or(md_N, "N_binary_v1")
+
+# 6. Hình thức ngược đãi (type_maltreatment)
+md_type_mal <- glm(ces_binary_v1 ~ type_maltreatment_cate, data = df_lv, family = "binomial")
+summary(md_type_mal); show_or(md_type_mal, "type_maltreatment_cate")
+
+# 7. Giới tính (sd3)
+md_sd3 <- glm(ces_binary_v1 ~ sd3, data = df_lv, family = "binomial")
+summary(md_sd3); show_or(md_sd3, "sd3")
+
+# 8. Lớp học (sd1)
+md_sd1 <- glm(ces_binary_v1 ~ sd1, data = df_lv, family = "binomial")
+summary(md_sd1); show_or(md_sd1, "sd1")
+
+# 9. Khu vực (sd10_bi)
+md_sd10_bi <- glm(ces_binary_v1 ~ sd10_bi, data = df_lv, family = "binomial")
+summary(md_sd10_bi); show_or(md_sd10_bi, "sd10_bi")
+
+# 10. Hoàn cảnh sống (sd12)
+md_sd12 <- glm(ces_binary_v1 ~ sd12, data = df_lv, family = "binomial")
+summary(md_sd12); show_or(md_sd12, "sd12")
+
+# 11. Khuyết tật cơ thể (sd33a)
+md_sd33a <- glm(ces_binary_v1 ~ sd33a, data = df_lv, family = "binomial")
+summary(md_sd33a); show_or(md_sd33a, "sd33a")
+
+# 12. Bệnh tật (sd33b)
+md_sd33b <- glm(ces_binary_v1 ~ sd33b, data = df_lv, family = "binomial")
+summary(md_sd33b); show_or(md_sd33b, "sd33b")
+
+# 13. Giao tiếp với bố (sd20_cate)
+md_sd20 <- glm(ces_binary_v1 ~ sd20_cate, data = df_lv, family = "binomial")
+summary(md_sd20); show_or(md_sd20, "sd20_cate")
+
+# 14. Giao tiếp với mẹ (sd16_cate)
+md_sd16 <- glm(ces_binary_v1 ~ sd16_cate, data = df_lv, family = "binomial")
+summary(md_sd16); show_or(md_sd16, "sd16_cate")
+
+# 15. Hôn nhân gia đình (sd38)
+md_sd38 <- glm(ces_binary_v1 ~ sd38, data = df_lv, family = "binomial")
+summary(md_sd38); show_or(md_sd38, "sd38")
+
+# 16. Học lực (sd25)
+md_sd25 <- glm(ces_binary_v1 ~ sd25, data = df_lv, family = "binomial")
+summary(md_sd25); show_or(md_sd25, "sd25")
+
+# 17. Kỳ vọng học tập (ap1)
+md_ap1 <- glm(ces_binary_v1 ~ ap1, data = df_lv, family = "binomial")
+summary(md_ap1); show_or(md_ap1, "ap1")
+
+# 18. Áp lực học tập (ap2)
+md_ap2 <- glm(ces_binary_v1 ~ ap2, data = df_lv, family = "binomial")
+summary(md_ap2); show_or(md_ap2, "ap2")
+
+# 19. Căng thẳng bài kiểm tra (ap3)
+md_ap3 <- glm(ces_binary_v1 ~ ap3, data = df_lv, family = "binomial")
+summary(md_ap3); show_or(md_ap3, "ap3")
+
+# 20. Người nghiện bia rượu trong gia đình (sd34)
+md_sd34 <- glm(ces_binary_v1 ~ sd34, data = df_lv, family = "binomial")
+summary(md_sd34); show_or(md_sd34, "sd34")
+
+# 21. Người có SKTT trong gia đình (sd35)
+md_sd35 <- glm(ces_binary_v1 ~ sd35, data = df_lv, family = "binomial")
+summary(md_sd35); show_or(md_sd35, "sd35")
+
+# 22. Người có ý định tự tử trong gia đình (sd36)
+md_sd36 <- glm(ces_binary_v1 ~ sd36, data = df_lv, family = "binomial")
+summary(md_sd36); show_or(md_sd36, "sd36")
+
+# 23. Người đi tù trong gia đình (sd37)
+md_sd37 <- glm(ces_binary_v1 ~ sd37, data = df_lv, family = "binomial")
+summary(md_sd37); show_or(md_sd37, "sd37")
+```
+
+---
+
+# Hồi quy logistic đa biến — Phân tích tuần tự (Sequential Logistic Regression)
+
+*[Thêm mô tả về chiến lược xây dựng mô hình tại đây]*
+
+## Bước 1: Mô hình ngược đãi (model_mal)
+
+*Biến độc lập: PA, SA, IPV, EA, N*
+
+```{r model-step1}
+model_mal <- glm(ces_binary_16 ~ pa_bi1 + sa_bi1 + ipv_bi1 + EA_binary + N_binary,
+                 family = binomial(link = "logit"),
+                 data = df_lv)
+summary(model_mal)
+# Kết quả: sa_bi1, ipv_bi1, EA_binary có ý nghĩa thống kê
+```
+
+## Bước 2: Thêm yếu tố cá nhân — khu vực và giới tính
+
+```{r model-step2}
+model_mal_canhan <- glm(ces_binary_16 ~ pa_bi1 + sa_bi1 + ipv_bi1 + EA_binary + N_binary +
+                          sd10_bi + sd3,
+                        family = binomial(link = "logit"),
+                        data = df_lv)
+summary(model_mal_canhan)
+```
+
+### Bước 2.1: Chỉ thêm giới tính
+
+```{r model-step2-1}
+model_mal_canhan_gioi <- glm(ces_binary_16 ~ pa_bi1 + sa_bi1 + ipv_bi1 + EA_binary + N_binary +
+                               sd3,
+                             family = binomial(link = "logit"),
+                             data = df_lv)
+summary(model_mal_canhan_gioi)
+# Ghi chú: Giới tính có thể là biến tương tác
+```
+
+## Bước 3: Thêm yếu tố sức khỏe (sd33b)
+
+```{r model-step3}
+model_mal_canhan_gioi_suckhoe <- glm(
+  ces_binary_16 ~ pa_bi1 + sa_bi1 + ipv_bi1 + EA_binary + N_binary + sd3 + sd33b,
+  family = binomial(link = "logit"),
+  data = df_lv
+)
+summary(model_mal_canhan_gioi_suckhoe)
+```
+
+## Bước 4: Thêm áp lực học tập (ap1, ap2, ap3)
+
+```{r model-step4}
+model_mal_canhan_gioi_suckhoe_hoctap <- glm(
+  ces_binary_16 ~ pa_bi1 + sa_bi1 + ipv_bi1 + EA_binary + sd3 + ap1 + ap2 + ap3,
+  family = binomial(link = "logit"),
+  data = df_lv
+)
+summary(model_mal_canhan_gioi_suckhoe_hoctap)
+```
+
+## Bước 5: Thêm giao tiếp gia đình (sd16_cate1, sd20_cate1)
+
+```{r model-step5}
+# Bước 5: Cả bố và mẹ
+model_step5 <- glm(
+  ces_binary_16 ~ pa_bi1 + sa_bi1 + ipv_bi1 + EA_binary + sd3 +
+    ap1 + ap2 + sd20_cate1 + sd16_cate1,
+  family = binomial(link = "logit"),
+  data = df_lv
+)
+summary(model_step5)
+
+# Bước 5.1: Chỉ giữ giao tiếp mẹ (loại sd20_cate1)
+model_step5_1 <- glm(
+  ces_binary_16 ~ pa_bi1 + sa_bi1 + ipv_bi1 + EA_binary + sd3 +
+    ap1 + ap2 + sd16_cate1,
+  family = binomial(link = "logit"),
+  data = df_lv
+)
+summary(model_step5_1)
+
+# Bước 5.2: Loại pa_bi1, thêm lại sd20_cate1
+model_step5_2 <- glm(
+  ces_binary_16 ~ sa_bi1 + ipv_bi1 + EA_binary + sd3 +
+    ap1 + ap2 + sd20_cate1 + sd16_cate1,
+  family = binomial(link = "logit"),
+  data = df_lv
+)
+summary(model_step5_2)
+```
+
+## Bước 6: Thêm trải nghiệm tiêu cực với người sống cùng (sd34, sd35, sd36)
+
+```{r model-step6}
+# Bước 6: Đầy đủ
+model_step6 <- glm(
+  ces_binary_16 ~ pa_bi1 + sa_bi1 + ipv_bi1 + EA_binary + sd3 +
+    ap1 + ap2 + sd16_cate1 + sd34 + sd35 + sd36,
+  family = binomial(link = "logit"),
+  data = df_lv
+)
+summary(model_step6)
+
+# Bước 6.1: Loại sd34
+model_step6_1 <- glm(
+  ces_binary_16 ~ pa_bi1 + sa_bi1 + ipv_bi1 + EA_binary + sd3 +
+    ap1 + ap2 + sd16_cate1 + sd35 + sd36,
+  family = binomial(link = "logit"),
+  data = df_lv
+)
+summary(model_step6_1)
+```
+
+## Bước 7: Mô hình cuối cùng (giữ lại tất cả bước 6 + N_binary)
+
+```{r model-step7}
+model_final <- glm(
+  ces_binary_16 ~ pa_bi1 + sa_bi1 + ipv_bi1 + EA_binary + N_binary +
+    sd3 + ap1 + ap2 + sd16_cate1 + sd35 + sd36,
+  family = binomial(link = "logit"),
+  data = df_lv
+)
+summary(model_final)
+```
+
+---
+
+# So sánh các mô hình
+
+*[Thêm diễn giải về kết quả so sánh mô hình tại đây]*
+
+## Kiểm định Likelihood-Ratio Test (ANOVA)
+
+```{r model-comparison-anova}
+anova(model_mal, model_mal_canhan_gioi_suckhoe, model_final, test = "Chisq")
+```
+
+## Bảng so sánh OR — tab_model
+
+```{r model-comparison-table}
+tab_model(
+  model_mal,
+  model_mal_canhan_gioi_suckhoe,
+  model_final,
+  show.ci  = TRUE,
+  show.aic = TRUE,
+  p.style  = "numeric_stars",
+  dv.labels = c("Mô hình 1 (Ngược đãi)",
+                "Mô hình 2 (+ Cá nhân + Sức khỏe)",
+                "Mô hình 3 (Đầy đủ)")
+)
+```
+
+---
+
+# Thông tin phiên làm việc
+
+```{r session-info}
+sessionInfo()
+```
